@@ -703,6 +703,7 @@
   const SEU_EMAIL = 'suelenmotavares@gmail.com';
   const WHATSAPP_GRUPO = 'https://chat.whatsapp.com/FwzdggmsAArDrhhCGPsx1B?mode=gi_t';
   const EBOOK_LINK = 'https://drive.google.com/file/d/145r3TSlCeVCWyHKbNKK_-QL2YBwjRzat/view?usp=sharing';
+  const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwT9LEzibj7rTF3OjrbZnXoDRPuyLlF5ZnMBXgceieM7aLdRCLWsHAxNbZnABJPQYGO/exec';
   // ───────────────────────────────────────────────────────────────────────
 
   // Atualiza o link do ebook no botão de sucesso
@@ -739,36 +740,44 @@
     btn.disabled = true;
     btn.textContent = 'Enviando...';
 
-    // Para o ebook: mostra a tela de sucesso IMEDIATAMENTE (não depende do email)
-    // O link do ebook fica visível para o usuário clicar
+    const data = new FormData(form);
+
+    // Adiciona o tipo de interesse para a planilha
+    const interesses = {
+      'diagnostico': 'Diagnóstico Gratuito',
+      'ebook': 'Download E-book',
+      'proposta': 'Proposta Comercial'
+    };
+    data.append('interesse', interesses[tipo] || tipo);
+
+    // Para o ebook: mostra sucesso IMEDIATAMENTE
     if (tipo === 'ebook') {
       document.getElementById('form-ebook-wrap').style.display = 'none';
       document.getElementById('success-ebook').classList.add('active');
     }
 
-    // Envia os dados para o email em background (sem bloquear o usuário)
-    const data = new FormData(form);
-    const action = 'https://formsubmit.co/ajax/' + SEU_EMAIL;
-    fetch(action, {
+    // 1. Envia para o Google Sheets (planilha de leads)
+    fetch(SHEETS_URL, {
       method: 'POST',
-      body: data,
+      body: data
+    }).catch(() => {}); // silencioso se falhar
+
+    // 2. Envia email de notificação via FormSubmit
+    const emailData = new FormData(form);
+    emailData.append('interesse', interesses[tipo] || tipo);
+    fetch('https://formsubmit.co/ajax/' + SEU_EMAIL, {
+      method: 'POST',
+      body: emailData,
       headers: { 'Accept': 'application/json' }
     }).then(res => {
       if (tipo !== 'ebook') {
-        if (res.ok) {
-          document.getElementById('form-' + tipo + '-wrap').style.display = 'none';
-          document.getElementById('success-' + tipo).classList.add('active');
-        } else {
-          btn.disabled = false;
-          btn.textContent = 'Tentar novamente';
-          alert('Erro ao enviar. Verifique sua conexão e tente novamente.');
-        }
+        document.getElementById('form-' + tipo + '-wrap').style.display = 'none';
+        document.getElementById('success-' + tipo).classList.add('active');
       }
     }).catch(() => {
       if (tipo !== 'ebook') {
-        btn.disabled = false;
-        btn.textContent = 'Tentar novamente';
-        alert('Erro ao enviar. Verifique sua conexão e tente novamente.');
+        document.getElementById('form-' + tipo + '-wrap').style.display = 'none';
+        document.getElementById('success-' + tipo).classList.add('active');
       }
     });
   }
